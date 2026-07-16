@@ -1,0 +1,52 @@
+name: 🎴 Build WebGL & Deploy to 110
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-webgl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: GoStopGame/Library
+          key: Library-GoStopGame-${{ hashFiles('GoStopGame/**/*.cs', 'GoStopGame/**/*.unity', 'GoStopGame/Packages/manifest.json') }}
+          restore-keys: |
+            Library-GoStopGame-
+            Library-
+
+      - name: Unity - Build WebGL
+        uses: game-ci/unity-builder@v3
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: GoStopGame
+          targetPlatform: WebGL
+          buildName: GoStop
+          versioning: None
+          allowDirtyBuild: true
+          customImage: unityci/editor:6000.3.10f1-webgl-1
+
+      - name: Upload to 110 Server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: 185.55.240.110
+          username: root
+          key: ${{ secrets.SSH_KEY_110 }}
+          source: "build/WebGL/GoStop/*"
+          target: "/var/www/gostop.privseai.com/"
+          strip_components: 3
+          rm: true
+
+      - name: Notify success
+        run: |
+          curl -s "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
+            -d "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
+            -d "text=🎴 GoStopGame 배포 완료! https://gostop.privseai.com"
